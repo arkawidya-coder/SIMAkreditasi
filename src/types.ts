@@ -100,6 +100,8 @@ export interface AccreditationDocument {
   fileName: string;
   fileType: FileType;
   fileSizeKb: number;
+  storageBucket?: string;
+  storagePath?: string;
   instrumentId: string;
   criterionId: string;
   criterionCode: string;

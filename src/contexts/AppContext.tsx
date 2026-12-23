@@ -1,6 +1,13 @@
 import React, { createContext, useCallback, useEffect, useMemo, useState } from 'react';
-import { onAuthStateChanged, type User } from 'firebase/auth';
-import { auth, logOut, signInWithGoogle } from '../lib/firebase';
+import type { User } from '@supabase/supabase-js';
+import {
+  isSupabaseConfigured,
+  signInWithEmailPassword,
+  signInWithGoogleSupabase,
+  signOutSupabase,
+  supabase,
+} from '../lib/supabase';
+import { getLocalSessionUser, localSignIn, localSignOut } from '../lib/localStore';
 import {
   fetchCurrentUserProfile,
   fetchWorkspaceData,
@@ -25,7 +32,9 @@ export interface ToastNotice {
 }
 
 export interface AppContextValue {
-  firebaseUser: User | null;
+  authUser: User | null;
+  localUser: UserProfile | null;
+  supabaseConfigured: boolean;
   authReady: boolean;
   userProfile: UserProfile | null;
   effectiveRole: UserRole;
@@ -51,6 +60,8 @@ export interface AppContextValue {
   auditLogs: AuditLog[];
   staffUsers: ManagedStaffUser[];
   handleSignIn: () => Promise<void>;
+  handleEmailSignIn: (email: string, password: string) => Promise<void>;
+  handleLocalSignIn: (username: string, password: string) => Promise<void>;
   handleSignOut: () => Promise<void>;
   refreshWorkspace: () => Promise<void>;
   handleSeedDemoData: () => Promise<void>;
@@ -59,7 +70,8 @@ export interface AppContextValue {
 export const AppContext = createContext<AppContextValue | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
+  const [authUser, setAuthUser] = useState<User | null>(null);
+  const [localUser, setLocalUser] = useState<UserProfile | null>(() => getLocalSessionUser());
   const [authReady, setAuthReady] = useState(false);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [simulatedRole, setSimulatedRole] = useState<UserRole | null>(null);
@@ -112,8 +124,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, async (user) => {
-      setFirebaseUser(user);
+    const existingLocal = getLocalSessionUser();
+    if (existingLocal) {
+      setLocalUser(existingLocal);
+      setUserProfile(existingLocal);
+      refreshWorkspace().finally(() => setAuthReady(true));
+      return;
+    }
+
+    if (!supabase) {
+      setAuthUser(null);
+      setUserProfile(null);
+      setAuthReady(true);
+      return;
+    }
+
+    let active = true;
+
+    const syncSession = async (user: User | null) => {
+      if (!active) return;
+      setAuthUser(user);
       setAuthError(null);
 
       if (!user) {
@@ -132,35 +162,93 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
       try {
         const profile = await fetchCurrentUserProfile();
+        if (!active) return;
         setUserProfile(profile);
         await refreshWorkspace();
       } catch (err) {
+        if (!active) return;
         const msg = err instanceof Error ? err.message : 'Gagal memverifikasi akun.';
         setAuthError(msg);
       } finally {
-        setAuthReady(true);
+        if (active) setAuthReady(true);
       }
+    };
+
+    void supabase.auth.getSession().then(({ data }) => {
+      void syncSession(data.session?.user ?? null);
     });
 
-    return () => unsub();
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      void syncSession(session?.user ?? null);
+    });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
   }, [refreshWorkspace]);
 
   const handleSignIn = useCallback(async () => {
     setAuthError(null);
     try {
-      await signInWithGoogle();
+      await signInWithGoogleSupabase();
     } catch (err) {
       const msg =
         err instanceof Error
           ? err.message
-          : 'Gagal masuk dengan akun Google. Pastikan popup tidak diblokir browser.';
+          : 'Gagal masuk dengan akun Google. Pastikan Google OAuth sudah diaktifkan di Supabase.';
       setAuthError(msg);
     }
   }, []);
 
+  const handleEmailSignIn = useCallback(async (email: string, password: string) => {
+    setAuthError(null);
+    try {
+      await signInWithEmailPassword(email, password);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Gagal masuk dengan email dan kata sandi.';
+      setAuthError(msg);
+    }
+  }, []);
+
+  const handleLocalSignIn = useCallback(
+    async (username: string, password: string) => {
+      setAuthError(null);
+      try {
+        const profile = localSignIn(username, password);
+        setLocalUser(profile);
+        setUserProfile(profile);
+        await refreshWorkspace();
+        setAuthReady(true);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Login lokal gagal.';
+        setAuthError(msg);
+      }
+    },
+    [refreshWorkspace],
+  );
+
   const handleSignOut = useCallback(async () => {
     try {
-      await logOut();
+      if (getLocalSessionUser()) {
+        localSignOut();
+        setLocalUser(null);
+        setUserProfile(null);
+        setSimulatedRole(null);
+        setInstruments([]);
+        setCriteria([]);
+        setRequirements([]);
+        setDocuments([]);
+        setAuditLogs([]);
+        setStaffUsers([]);
+        setIsSeeded(false);
+        return;
+      }
+      await signOutSupabase();
+      setAuthUser(null);
+      setUserProfile(null);
       setSimulatedRole(null);
     } catch (err) {
       showToast(
@@ -204,7 +292,9 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
   const value = useMemo<AppContextValue>(
     () => ({
-      firebaseUser,
+      authUser,
+      localUser,
+      supabaseConfigured: isSupabaseConfigured,
       authReady,
       userProfile,
       effectiveRole,
@@ -230,12 +320,15 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       auditLogs,
       staffUsers,
       handleSignIn,
+      handleEmailSignIn,
+      handleLocalSignIn,
       handleSignOut,
       refreshWorkspace,
       handleSeedDemoData,
     }),
     [
-      firebaseUser,
+      authUser,
+      localUser,
       authReady,
       userProfile,
       effectiveRole,
@@ -259,6 +352,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       auditLogs,
       staffUsers,
       handleSignIn,
+      handleEmailSignIn,
+      handleLocalSignIn,
       handleSignOut,
       refreshWorkspace,
       handleSeedDemoData,

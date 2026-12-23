@@ -15,7 +15,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   allowedRoles,
   children,
 }) => {
-  const { authReady, firebaseUser, effectiveRole } = useApp();
+  const { authReady, authUser, localUser, effectiveRole } = useApp();
   const location = useLocation();
 
   if (!authReady) {
@@ -28,7 +28,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
     );
   }
 
-  if (!firebaseUser) {
+  if (!authUser && !localUser) {
     return <Navigate to={ROUTES.LOGIN} state={{ from: location }} replace />;
   }
 

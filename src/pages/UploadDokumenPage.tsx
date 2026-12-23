@@ -31,6 +31,7 @@ export const UploadDokumenPage: React.FC = () => {
   );
 
   const [title, setTitle] = useState(selectedRequirement?.title ?? '');
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [fileName, setFileName] = useState('');
   const [fileType, setFileType] = useState<FileType>('PDF');
   const [fileSizeKb, setFileSizeKb] = useState<number>(480);
@@ -72,6 +73,7 @@ export const UploadDokumenPage: React.FC = () => {
       return;
     }
 
+    setSelectedFile(file);
     setFileName(file.name);
     setFileType(ext);
     setFileSizeKb(kb);
@@ -117,6 +119,7 @@ export const UploadDokumenPage: React.FC = () => {
         picName: picName.trim(),
         keywords: keywords.trim(),
         notes: notes.trim(),
+        file: selectedFile,
       });
       await refreshWorkspace();
       showToast(

@@ -12,12 +12,39 @@ import { useApp } from '../hooks/useApp';
 import { ROUTES } from '../constants/accreditation';
 
 export const LoginPage: React.FC = () => {
-  const { authReady, firebaseUser, authError, handleSignIn } = useApp();
+  const {
+    authReady,
+    authUser,
+    localUser,
+    supabaseConfigured,
+    authError,
+    handleSignIn,
+    handleEmailSignIn,
+    handleLocalSignIn,
+  } = useApp();
   const [signingIn, setSigningIn] = useState(false);
+  const [username, setUsername] = useState(supabaseConfigured ? '' : 'admintif');
+  const [password, setPassword] = useState('');
 
-  if (authReady && firebaseUser) {
+  if (authReady && (authUser || localUser)) {
     return <Navigate to={ROUTES.DASHBOARD} replace />;
   }
+
+  const onFormSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSigningIn(true);
+    try {
+      if (supabaseConfigured && username.includes('@')) {
+        await handleEmailSignIn(username, password);
+      } else if (supabaseConfigured && !username.includes('@')) {
+        await handleLocalSignIn(username, password);
+      } else {
+        await handleLocalSignIn(username, password);
+      }
+    } finally {
+      setSigningIn(false);
+    }
+  };
 
   const onLoginClick = async () => {
     setSigningIn(true);
@@ -95,23 +122,69 @@ export const LoginPage: React.FC = () => {
               </div>
             ) : null}
 
+            <form onSubmit={(e) => void onFormSubmit(e)} className="space-y-3.5 mb-5">
+              <div>
+                <label className="block text-xs font-semibold text-[#334155] mb-1">
+                  {supabaseConfigured ? 'Email Supabase (atau Username Lokal)' : 'Username Lokal'}
+                </label>
+                <input
+                  type="text"
+                  value={username}
+                  onChange={(e) => setUsername(e.target.value)}
+                  placeholder={supabaseConfigured ? 'nama@kampus.ac.id' : 'admintif'}
+                  required
+                  className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] text-sm text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-[#334155] mb-1">
+                  Kata Sandi
+                </label>
+                <input
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Masukkan kata sandi"
+                  required
+                  className="w-full h-10 px-3 rounded-lg border border-[#CBD5E1] text-sm text-[#0F172A] focus:outline-none focus:ring-2 focus:ring-[#2563EB]"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={signingIn || !authReady}
+                className="w-full h-11 px-4 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-60 cursor-pointer"
+              >
+                {signingIn ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Memverifikasi...</span>
+                  </>
+                ) : (
+                  <>
+                    <Lock className="w-4 h-4" />
+                    <span>{supabaseConfigured ? 'Masuk' : 'Masuk Lokal'}</span>
+                  </>
+                )}
+              </button>
+            </form>
+
+            <div className="relative my-4">
+              <div className="absolute inset-0 flex items-center">
+                <div className="w-full border-t border-[#E2E8F0]" />
+              </div>
+              <div className="relative flex justify-center text-[11px] uppercase">
+                <span className="bg-white px-2 text-[#94A3B8]">atau</span>
+              </div>
+            </div>
+
             <button
               type="button"
               onClick={() => void onLoginClick()}
               disabled={signingIn || !authReady}
-              className="w-full h-11 px-4 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-sm font-semibold flex items-center justify-center gap-2.5 transition-colors disabled:opacity-60 cursor-pointer"
+              className="w-full h-10 px-4 rounded-lg bg-white hover:bg-[#F8FAFC] border border-[#CBD5E1] text-[#334155] text-xs font-semibold flex items-center justify-center gap-2 transition-colors disabled:opacity-60 cursor-pointer"
             >
-              {signingIn || !authReady ? (
-                <>
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                  <span>Memverifikasi Sesi...</span>
-                </>
-              ) : (
-                <>
-                  <ShieldCheck className="w-4 h-4" />
-                  <span>Masuk dengan Akun Google Institusi</span>
-                </>
-              )}
+              <ShieldCheck className="w-4 h-4 text-[#2563EB]" />
+              <span>Masuk dengan Akun Google Institusi</span>
             </button>
 
             <div className="mt-6 pt-5 border-t border-[#E2E8F0] space-y-2.5">

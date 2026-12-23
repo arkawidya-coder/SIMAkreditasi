@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
+  Download,
   Edit2,
   Eye,
   FileText,
@@ -13,7 +14,11 @@ import {
 } from 'lucide-react';
 import { useApp } from '../hooks/useApp';
 import { DOCUMENT_STATUSES, ROUTES } from '../constants/accreditation';
-import { resubmitDocumentApi, updateDocumentMetadataApi } from '../services/apiService';
+import {
+  getDocumentDownloadUrlApi,
+  resubmitDocumentApi,
+  updateDocumentMetadataApi,
+} from '../services/apiService';
 import { formatFileSize } from '../utils/completeness';
 import { DocumentStatusBadge } from '../components/common/StatusBadge';
 import { WorkflowSteps } from '../components/validation/WorkflowSteps';
@@ -313,13 +318,35 @@ export const ManajemenDokumenPage: React.FC = () => {
                 <h3 className="text-base font-bold text-[#0F172A]">{detailDoc.title}</h3>
                 <p className="text-xs text-[#64748B] font-mono mt-0.5">{detailDoc.fileName}</p>
               </div>
-              <button
-                type="button"
-                onClick={() => setDetailDoc(null)}
-                className="p-1 text-[#64748B]"
-              >
-                <X className="w-5 h-5" />
-              </button>
+              <div className="flex items-center gap-2">
+                {detailDoc.storagePath ? (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      try {
+                        const url = await getDocumentDownloadUrlApi(detailDoc);
+                        window.open(url, '_blank', 'noopener,noreferrer');
+                      } catch (err) {
+                        showToast(
+                          'error',
+                          err instanceof Error ? err.message : 'Gagal mengunduh berkas.',
+                        );
+                      }
+                    }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#2563EB] hover:bg-[#1D4ED8] text-white text-xs font-semibold cursor-pointer"
+                  >
+                    <Download className="w-3.5 h-3.5" />
+                    <span>Unduh Berkas</span>
+                  </button>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => setDetailDoc(null)}
+                  className="p-1 text-[#64748B]"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
             </div>
 
             <WorkflowSteps status={detailDoc.status} />
