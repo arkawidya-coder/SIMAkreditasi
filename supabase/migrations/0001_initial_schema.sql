@@ -229,8 +229,14 @@ CREATE TRIGGER trg_enforce_document_lock
   FOR EACH ROW
   EXECUTE FUNCTION public.enforce_document_lock();
 
--- 5. ROW-LEVEL SECURITY (RLS)
+-- 5. ROW-LEVEL SECURITY (RLS) & GRANT PERMISSIONS
 -- ----------------------------------------------------------------------------
+GRANT USAGE ON SCHEMA public TO authenticated;
+GRANT SELECT, INSERT, UPDATE ON public.users, public.app_users, public.documents, public.workspace_meta TO authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.instruments, public.criteria, public.requirements TO authenticated;
+GRANT SELECT, INSERT ON public.audit_logs TO authenticated;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO authenticated;
+
 ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.app_users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.instruments ENABLE ROW LEVEL SECURITY;
