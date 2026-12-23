@@ -71,7 +71,9 @@ export const AppContext = createContext<AppContextValue | undefined>(undefined);
 
 export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const [authUser, setAuthUser] = useState<User | null>(null);
-  const [localUser, setLocalUser] = useState<UserProfile | null>(() => getLocalSessionUser());
+  const [localUser, setLocalUser] = useState<UserProfile | null>(() =>
+    isSupabaseConfigured ? null : getLocalSessionUser(),
+  );
   const [authReady, setAuthReady] = useState(false);
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [simulatedRole, setSimulatedRole] = useState<UserRole | null>(null);
@@ -124,7 +126,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   }, []);
 
   useEffect(() => {
-    const existingLocal = getLocalSessionUser();
+    const existingLocal = isSupabaseConfigured ? null : getLocalSessionUser();
+    if (isSupabaseConfigured && getLocalSessionUser()) {
+      localSignOut();
+    }
     if (existingLocal) {
       setLocalUser(existingLocal);
       setUserProfile(existingLocal);

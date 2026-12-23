@@ -1,7 +1,13 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 
-const supabaseUrl = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() ?? '';
-const supabaseAnonKey = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim() ?? '';
+const DEFAULT_SUPABASE_URL = 'https://uzwqauhpjgwsjpockiqr.supabase.co';
+const DEFAULT_SUPABASE_ANON_KEY = 'sb_publishable_MFyX0sYbbR_zIimHYXYT8A_A2Bu17vW';
+
+const supabaseUrl =
+  (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.trim() || DEFAULT_SUPABASE_URL;
+const supabaseAnonKey =
+  (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined)?.trim() ||
+  DEFAULT_SUPABASE_ANON_KEY;
 
 export const STORAGE_BUCKET = 'akreditasi-docs';
 
