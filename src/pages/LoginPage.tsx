@@ -34,12 +34,12 @@ export const LoginPage: React.FC = () => {
     e.preventDefault();
     setSigningIn(true);
     try {
-      if (supabaseConfigured && username.includes('@')) {
-        await handleEmailSignIn(username, password);
-      } else if (supabaseConfigured && !username.includes('@')) {
-        await handleLocalSignIn(username, password);
+      const trimmed = username.trim();
+      if (supabaseConfigured) {
+        const emailToUse = trimmed.includes('@') ? trimmed : `${trimmed}@simakreditasi.id`;
+        await handleEmailSignIn(emailToUse, password);
       } else {
-        await handleLocalSignIn(username, password);
+        await handleLocalSignIn(trimmed, password);
       }
     } finally {
       setSigningIn(false);
