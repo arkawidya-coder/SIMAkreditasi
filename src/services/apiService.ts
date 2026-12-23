@@ -439,6 +439,7 @@ export async function createStaffApi(input: {
   email: string;
   unit: string;
   role: UserRole;
+  password?: string;
 }): Promise<void> {
   if (isLocalSessionActive()) {
     localCreateStaff(input);
@@ -448,11 +449,27 @@ export async function createStaffApi(input: {
   const client = requireSupabase();
   const actor = await fetchCurrentUserProfile();
 
+  const cleanEmail = input.email.trim().toLowerCase();
+  const cleanName = input.fullName.trim();
+  const cleanUnit = input.unit.trim();
+
+  if (input.password && input.password.trim().length > 0) {
+    const { error: rpcError } = await client.rpc('admin_upsert_auth_user', {
+      p_email: cleanEmail,
+      p_full_name: cleanName,
+      p_unit: cleanUnit,
+      p_role: input.role,
+      p_status: 'Aktif',
+      p_password: input.password,
+    });
+    if (rpcError) throw new Error(rpcError.message);
+  }
+
   const { error } = await client.from('app_users').insert({
     id: makeId('USR'),
-    full_name: input.fullName.trim(),
-    email: input.email.trim().toLowerCase(),
-    unit: input.unit.trim(),
+    full_name: cleanName,
+    email: cleanEmail,
+    unit: cleanUnit,
     role: input.role,
     status: 'Aktif',
     owner_uid: actor.uid,
@@ -462,8 +479,8 @@ export async function createStaffApi(input: {
   await appendAuditLog(
     actor,
     'Kelola Pengguna',
-    input.fullName.trim(),
-    `Menambahkan pengguna ${input.fullName.trim()} (${input.role}) pada unit ${input.unit.trim()}.`,
+    cleanName,
+    `Menambahkan pengguna ${cleanName} (${input.role}) pada unit ${cleanUnit}.`,
   );
 }
 
@@ -475,6 +492,7 @@ export async function updateStaffApi(
     unit: string;
     role: UserRole;
     status: AccountStatus;
+    password?: string;
   },
 ): Promise<void> {
   if (isLocalSessionActive()) {
@@ -485,12 +503,26 @@ export async function updateStaffApi(
   const client = requireSupabase();
   const actor = await fetchCurrentUserProfile();
 
+  const cleanEmail = input.email.trim().toLowerCase();
+  const cleanName = input.fullName.trim();
+  const cleanUnit = input.unit.trim();
+
+  const { error: rpcError } = await client.rpc('admin_upsert_auth_user', {
+    p_email: cleanEmail,
+    p_full_name: cleanName,
+    p_unit: cleanUnit,
+    p_role: input.role,
+    p_status: input.status,
+    p_password: input.password ?? '',
+  });
+  if (rpcError) throw new Error(rpcError.message);
+
   const { error } = await client
     .from('app_users')
     .update({
-      full_name: input.fullName.trim(),
-      email: input.email.trim().toLowerCase(),
-      unit: input.unit.trim(),
+      full_name: cleanName,
+      email: cleanEmail,
+      unit: cleanUnit,
       role: input.role,
       status: input.status,
       updated_at: new Date().toISOString(),
@@ -502,8 +534,8 @@ export async function updateStaffApi(
   await appendAuditLog(
     actor,
     'Kelola Pengguna',
-    input.fullName.trim(),
-    `Memperbarui hak akses/status ${input.fullName.trim()} menjadi ${input.role} (${input.status}).`,
+    cleanName,
+    `Memperbarui hak akses/status ${cleanName} menjadi ${input.role} (${input.status})${input.password ? ' beserta pembaruan kata sandi' : ''}.`,
   );
 }
 

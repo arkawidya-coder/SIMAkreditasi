@@ -1,5 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { Edit2, Loader2, Plus, Search, Shield, Users, X } from 'lucide-react';
+import { Edit2, Eye, EyeOff, Loader2, Plus, Search, Shield, Users, X } from 'lucide-react';
 import { useApp } from '../hooks/useApp';
 import { USER_ROLES } from '../constants/accreditation';
 import { createStaffApi, updateStaffApi } from '../services/apiService';
@@ -22,6 +22,8 @@ export const ManajemenPenggunaPage: React.FC = () => {
   const [unit, setUnit] = useState('');
   const [role, setRole] = useState<UserRole>('Dosen/Staff');
   const [status, setStatus] = useState<AccountStatus>('Aktif');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -43,6 +45,8 @@ export const ManajemenPenggunaPage: React.FC = () => {
     setUnit('Program Studi Teknik Informatika');
     setRole('Dosen/Staff');
     setStatus('Aktif');
+    setPassword('');
+    setShowPassword(false);
     setFormError(null);
     setModalOpen(true);
   };
@@ -54,6 +58,8 @@ export const ManajemenPenggunaPage: React.FC = () => {
     setUnit(u.unit);
     setRole(u.role);
     setStatus(u.status);
+    setPassword('');
+    setShowPassword(false);
     setFormError(null);
     setModalOpen(true);
   };
@@ -74,6 +80,14 @@ export const ManajemenPenggunaPage: React.FC = () => {
       setFormError('Unit kerja wajib diisi.');
       return;
     }
+    if (!editing && password.length < 6) {
+      setFormError('Kata sandi minimal 6 karakter untuk pengguna baru.');
+      return;
+    }
+    if (editing && password.length > 0 && password.length < 6) {
+      setFormError('Kata sandi baru minimal 6 karakter.');
+      return;
+    }
 
     setSubmitting(true);
     try {
@@ -84,6 +98,7 @@ export const ManajemenPenggunaPage: React.FC = () => {
           unit: unit.trim(),
           role,
           status,
+          password: password || undefined,
         });
         showToast('success', `Data pengguna "${fullName.trim()}" berhasil diperbarui.`);
       } else {
@@ -92,6 +107,7 @@ export const ManajemenPenggunaPage: React.FC = () => {
           email: email.trim(),
           unit: unit.trim(),
           role,
+          password,
         });
         showToast('success', `Pengguna baru "${fullName.trim()}" berhasil ditambahkan.`);
       }
@@ -316,6 +332,35 @@ export const ManajemenPenggunaPage: React.FC = () => {
                   placeholder="Contoh: Gugus Kendali Mutu Prodi TI"
                   className="w-full px-3 py-2 text-sm rounded-lg border border-[#E2E8F0] focus:outline-none focus:border-[#2563EB]"
                 />
+              </div>
+
+              <div>
+                <label className="block text-xs font-medium text-[#334155] mb-1">
+                  {editing ? 'Kata Sandi Baru (Opsional)' : 'Kata Sandi'}
+                </label>
+                <div className="relative">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required={!editing}
+                    minLength={6}
+                    placeholder={
+                      editing
+                        ? 'Kosongkan jika tidak ingin mengubah kata sandi'
+                        : 'Minimal 6 karakter'
+                    }
+                    className="w-full pl-3 pr-10 py-2 text-sm rounded-lg border border-[#E2E8F0] focus:outline-none focus:border-[#2563EB]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    className="absolute right-2.5 top-1/2 -translate-y-1/2 text-[#64748B] hover:text-[#0F172A] cursor-pointer"
+                    aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Lihat kata sandi'}
+                  >
+                    {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                  </button>
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
